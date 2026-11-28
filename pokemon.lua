@@ -39,6 +39,30 @@ function contains(list,target)
 	return false
 end
 
+function getPokemonDexState(pokemon)
+	ownedFirstAddr = 0xD2F7
+	seenFirstAddr = 0xD30A
+	dexNumber = translateSpriteToDex(pokemon)
+	block = math.floor(dexNumber / 8)
+	pos = dexNumber % 8
+
+	mySeenBit = bit.check(memory.read_u8(seenFirstAddr + block),pos)
+	if (mySeenBit) then
+		myCaughtBit = bit.check(memory.read_u8(ownedFirstAddr + block),pos)
+		if (myCaughtBit) then
+			return 2
+		else
+			return 1
+		end
+	else
+		return 0
+	end
+end
+
+function translateSpriteToDex(pokemon)
+	return tonumber(string.sub(pokemon.sprite,13,15))
+end
+
 function drawArray(array)
 	width = 32
 	height = 32
@@ -47,11 +71,9 @@ function drawArray(array)
 	drawSpace.Clear(0xff000000)
 	if array[1].sprite then 
 		for k, v in pairs(array) do
-			console.log(v.sprite)
 			if column > 5 then
 				column = 0
 				row = row + 1
-				console.log("Row "..row..", Column", column)
 			end
 			drawSpace.DrawImage(v.sprite,width*column,height*row)
 			column = column + 1
@@ -69,18 +91,15 @@ function generateArray(address)
 	for j=1,i do
 		array[j] = getPokemonByIndex(memory.read_u8(address + j))
 	end
-	console.log("Array generated from address ".. address)
 	return array
 end
 
 function updateParty()
 	partyAddress = 0xD163
 	partyArray = generateArray(partyAddress - game_offset)
-	console.log("Party array populated")
 	
 	if yellow then
 		pikachu_happy = memory.read_u8(pikachu)
-		console.log("Pikachu's happiness is ".. pikachu_happy)
 	end
 	drawArray(partyArray)
 	drawSpace.SetTitle("Party Mode")
@@ -91,7 +110,7 @@ function updateMapEncounterTable()
 	mapArray = { }
 	for j=0,18,2 do
 		o = getPokemonByIndex(memory.read_u8(mapEncounterTableAddress - game_offset + j))
-		if not (contains(mapArray,o)) then
+		if (not (contains(mapArray,o))) then
 			table.insert(mapArray,o)
 		end
 	end
